@@ -59,6 +59,7 @@ const PAGES = [
   ['1099-vs-w2-calculator.html', loadPage('1099-vs-w2-calculator.html', 0), { gross: 80000, salary: 80000, filing: 'single' }],
   ['quarterly-tax-estimator.html', loadPage('quarterly-tax-estimator.html', 0), { profit: 60000, w2: 0, filing: 'single' }],
   ['self-employment-tax-calculator.html', loadPage('self-employment-tax-calculator.html', 0), { profit: 60000, w2: 0, filing: 'single' }],
+  ['freelance-hourly-rate-calculator.html', loadPage('freelance-hourly-rate-calculator.html', 0), { target: 60000, expenses: 5000, hours: 1600, filing: 'single' }],
 ];
 for (const [name, js, defaults] of PAGES) {
   const meta = run(js, defaults);
@@ -151,6 +152,34 @@ for (const c of E) {
   check('addl medicare', out['r-addl'], c.addl);
   check('SE total',      out['r-total'], c.total);
 }
+
+// ---------- F. freelance-hourly-rate-calculator（2026-11-28 新页，#239 批准）----------
+// 反解页：输入目标到手+开销+计费小时 → 解所需毛收入/时薪/W-2 等价工资。
+// 向量先由 Python 参考实现算出（net==target 自检过），再锁进这里。
+// 判别力（$400 门槛对）：target=350 行 NE<400 → 无 SE 税，gross=target 整；
+// 若代码忽略门槛，该行会解出 ≈$407.55 而非 $350.00。
+console.log('\nF. freelance-hourly-rate-calculator.html');
+const fJs = loadPage('freelance-hourly-rate-calculator.html', 0);
+const F = [
+  { target: 60000, expenses: 5000, hours: 1600, filing: 'single', gross: '$80,643.15', rate: '$50.40/hr', se: '$10,688.04', qbi: '$10,839.83', inc: '$4,955.12', w2: '$72,736.32' },
+  { target: 100000, expenses: 10000, hours: 1800, filing: 'single', gross: '$142,172.80', rate: '$78.98/hr', se: '$18,675.42', qbi: '$21,347.02', inc: '$13,497.38', w2: '$129,822.97' },
+  { target: 80000, expenses: 8000, hours: 1500, filing: 'mfj', gross: '$107,303.60', rate: '$71.54/hr', se: '$14,031.15', qbi: '$12,017.61', inc: '$5,272.45', w2: '$94,138.15' },
+  { target: 50000, expenses: 3000, hours: 1000, filing: 'hoh', gross: '$64,505.42', rate: '$64.51/hr', se: '$8,690.44', qbi: '$6,602.04', inc: '$2,814.98', w2: '$58,180.46' },
+  { target: 500, expenses: 0, hours: 500, filing: 'single', gross: '$582.27', rate: '$1.16/hr', se: '$82.27', qbi: '$0.00', inc: '$0.00', w2: '$541.42' },
+  { target: 350, expenses: 0, hours: 500, filing: 'single', gross: '$350.00', rate: '$0.70/hr', se: '$0.00', qbi: '$0.00', inc: '$0.00', w2: '$378.99' },
+];
+for (const c of F) {
+  const { out } = run(fJs, { target: c.target, expenses: c.expenses, hours: c.hours, filing: c.filing });
+  console.log(` target=${c.target} exp=${c.expenses} hrs=${c.hours} ${c.filing}`);
+  check('gross', out['r-gross'], c.gross);
+  check('rate', out['r-rate'], c.rate);
+  check('SE tax', out['r-se'], c.se);
+  check('QBI', out['r-qbi'], c.qbi);
+  check('income tax', out['r-inc'], c.inc);
+  check('W-2 equiv', out['r-w2'], c.w2);
+  check('net check', out['r-net'], fmt2(c.target));
+}
+function fmt2(n){ return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
 console.log(fails === 0 ? '\nALL PASS' : `\n${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

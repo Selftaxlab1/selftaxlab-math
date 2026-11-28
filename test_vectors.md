@@ -51,3 +51,20 @@ Thresholds are statutory, not indexed: single/HoH 200k, MFJ 250k, MFS 125k. The 
 ## Cross-year red-light test
 
 The same verification script stubs the system date to 2027-01-05 and confirms all four calculator pages fail with exit code 1 when the table has no complete 2027 constants. Today's date passes with exit code 0. A stale number must stop a deploy, not ship quietly.
+
+## F. Freelance Hourly Rate Calculator (inverse solver) — added 2026-11-28 (#239 approved)
+
+New page `freelance-hourly-rate-calculator.html`: input target take-home + business expenses + billable hours + filing status → solves required 1099 gross (binary search), hourly rate, and the W-2 salary that keeps the same amount. Reuses the same TAX_YEARS[2026] constants as the other pages. Vectors computed with the Python reference implementation (net == target asserted for every row), then locked into `verify_pages.js` section F.
+
+| target keep | expenses | hours | status | 1099 gross | rate | W-2 equiv |
+|---:|---:|---:|---|---:|---:|---:|
+| 60,000 | 5,000 | 1,600 | single | 80,643.15 | 50.40/hr | 72,736.32 |
+| 100,000 | 10,000 | 1,800 | single | 142,172.80 | 78.98/hr | 129,822.97 |
+| 80,000 | 8,000 | 1,500 | mfj | 107,303.60 | 71.54/hr | 94,138.15 |
+| 50,000 | 3,000 | 1,000 | hoh | 64,505.42 | 64.51/hr | 58,180.46 |
+| 500 | 0 | 500 | single | 582.27 | 1.16/hr | 541.42 |
+| 350 | 0 | 500 | single | 350.00 | 0.70/hr | 378.99 |
+
+**Why these catch a real bug ($400 threshold pair):** at a $500 target, net SE earnings cross $400 so SE tax applies (82.27); at a $350 target they stay under it, so gross = target exactly and SE tax = 0.00. Negative test: replacing the threshold guard `if (ne >= 400)` with `if (true)` makes the $350 row demand **407.59** of gross instead of 350.00 (3 checks fail, exit code 1). Verified 2026-11-28.
+
+**Known limitation, stated on the page:** QBI uses the simple 20% rule, no Section 199A phase-outs; benefits are not modelled on either side.
